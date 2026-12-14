@@ -34,7 +34,8 @@ enum class WidgetType(
     BATTERY("Batteries", "Device charge level & power status", listOf(WidgetSize.SMALL, WidgetSize.MEDIUM)),
     FITNESS("Fitness", "Activity rings for Move, Exercise & Stand", listOf(WidgetSize.SMALL)),
     PHOTOS("Photos", "Featured memories & wallpaper art", listOf(WidgetSize.SMALL, WidgetSize.MEDIUM)),
-    QUICK_NOTES("Notes", "Tap to jot down a quick pinned note", listOf(WidgetSize.MEDIUM))
+    QUICK_NOTES("Notes", "Tap to jot down a quick pinned note", listOf(WidgetSize.MEDIUM)),
+    MUSIC("Music", "Play audio files from your phone", listOf(WidgetSize.MEDIUM))
 }
 
 enum class WidgetSize(val spanColumns: Int, val spanRows: Int, val label: String) {

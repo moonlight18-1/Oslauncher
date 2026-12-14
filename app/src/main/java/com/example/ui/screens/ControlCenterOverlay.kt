@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.BrightnessHigh
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.FlashlightOn
+import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.NotificationsOff
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VolumeUp
@@ -76,6 +78,7 @@ fun ControlCenterOverlay(
     isFocusSilentOn: Boolean,
     isDarkAppearance: Boolean,
     isMediaPlaying: Boolean,
+    hasAudioPlaylist: Boolean,
     mediaTrackTitle: String,
     mediaTrackArtist: String,
     brightnessFraction: Float,
@@ -87,7 +90,9 @@ fun ControlCenterOverlay(
     onToggleFocusSilent: () -> Unit,
     onToggleFlashlight: () -> Unit,
     onToggleDarkAppearance: () -> Unit,
+    onPickLocalMusic: () -> Unit,
     onToggleMediaPlay: () -> Unit,
+    onPreviousMediaTrack: () -> Unit,
     onNextMediaTrack: () -> Unit,
     onStartTimer: () -> Unit,
     onBrightnessChange: (Float) -> Unit,
@@ -223,12 +228,17 @@ fun ControlCenterOverlay(
                             modifier = Modifier
                                 .size(34.dp)
                                 .clip(RoundedCornerShape(9.dp))
-                                .background(Brush.linearGradient(listOf(IosPurple, IosBlue))),
+                                .background(Brush.linearGradient(listOf(Color(0xFFFA243C), IosPurple)))
+                                .clickable(onClick = onPickLocalMusic),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.LibraryMusic, contentDescription = "Pick Phone Audio", tint = Color.White, modifier = Modifier.size(18.dp))
                         }
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable(onClick = onPickLocalMusic)
+                        ) {
                             Text(
                                 text = mediaTrackTitle,
                                 color = Color.White,
@@ -252,7 +262,18 @@ fun ControlCenterOverlay(
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        IconButton(onClick = onToggleMediaPlay) {
+                        IconButton(onClick = onPreviousMediaTrack, modifier = Modifier.size(34.dp)) {
+                            Icon(
+                                imageVector = Icons.Default.SkipPrevious,
+                                contentDescription = "Previous Track",
+                                tint = Color.White,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = if (hasAudioPlaylist) onToggleMediaPlay else onPickLocalMusic,
+                            modifier = Modifier.size(38.dp)
+                        ) {
                             Icon(
                                 imageVector = if (isMediaPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                                 contentDescription = "Play or Pause",
@@ -260,12 +281,12 @@ fun ControlCenterOverlay(
                                 modifier = Modifier.size(28.dp)
                             )
                         }
-                        IconButton(onClick = onNextMediaTrack) {
+                        IconButton(onClick = onNextMediaTrack, modifier = Modifier.size(34.dp)) {
                             Icon(
                                 imageVector = Icons.Default.SkipNext,
                                 contentDescription = "Next Track",
                                 tint = Color.White,
-                                modifier = Modifier.size(26.dp)
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                     }

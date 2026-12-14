@@ -51,6 +51,7 @@ class LauncherPreferencesRepository(private val context: Context) {
         val WEATHER_CITY = stringPreferencesKey("weather_city")
         val WEATHER_TEMP_C = intPreferencesKey("weather_temp_c")
         val WEATHER_CONDITION = stringPreferencesKey("weather_condition")
+        val AUDIO_PLAYLIST_JSON = stringPreferencesKey("audio_playlist_json")
     }
 
     val settingsFlow: Flow<LauncherSettings> = context.launcherDataStore.data.map { prefs ->
@@ -101,6 +102,17 @@ class LauncherPreferencesRepository(private val context: Context) {
             prefs[Keys.PAGES_JSON] = encodePages(layout.pages)
             prefs[Keys.DOCK_JSON] = encodeStringList(layout.dockPackages)
             prefs[Keys.HIDDEN_JSON] = encodeStringList(layout.hiddenPackages.toList())
+        }
+    }
+
+    suspend fun loadAudioPlaylistUris(): List<String> {
+        val prefs = context.launcherDataStore.data.first()
+        return decodeStringList(prefs[Keys.AUDIO_PLAYLIST_JSON] ?: "[]")
+    }
+
+    suspend fun saveAudioPlaylistUris(uris: List<String>) {
+        context.launcherDataStore.edit { prefs ->
+            prefs[Keys.AUDIO_PLAYLIST_JSON] = encodeStringList(uris)
         }
     }
 
@@ -211,6 +223,13 @@ class LauncherPreferencesRepository(private val context: Context) {
                 id = "w_clock_default",
                 type = WidgetType.CLOCK_ANALOG,
                 size = WidgetSize.SMALL
+            )
+        )
+        page1Items.add(
+            HomeSlotItem.WidgetItem(
+                id = "w_music_default",
+                type = WidgetType.MUSIC,
+                size = WidgetSize.MEDIUM
             )
         )
         page1Items.add(

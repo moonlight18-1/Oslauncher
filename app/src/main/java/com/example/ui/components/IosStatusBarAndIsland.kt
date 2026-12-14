@@ -1,6 +1,5 @@
 package com.example.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -9,8 +8,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,10 +35,12 @@ import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FlashlightOn
+import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Wifi
@@ -60,11 +59,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.ViewCompat
 import com.example.model.BatteryStatus
 import com.example.model.DynamicIslandMode
 import com.example.ui.theme.IosBlue
@@ -88,11 +90,16 @@ fun IosStatusBarAndIsland(
     isMediaPlaying: Boolean,
     mediaTrackTitle: String,
     mediaTrackArtist: String,
+    audioPositionMs: Long,
+    audioDurationMs: Long,
+    hasAudioPlaylist: Boolean,
     timerRemainingSeconds: Int,
     isTimerRunning: Boolean,
     isFlashlightOn: Boolean,
     onToggleIsland: () -> Unit,
+    onPickLocalMusic: () -> Unit,
     onToggleMediaPlay: () -> Unit,
+    onPreviousMediaTrack: () -> Unit,
     onNextMediaTrack: () -> Unit,
     onStartTimer: () -> Unit,
     onToggleTimerPause: () -> Unit,
@@ -105,23 +112,42 @@ fun IosStatusBarAndIsland(
     val timeText = remember(currentTimeMillis / 10000L) {
         SimpleDateFormat("h:mm", Locale.US).format(Date(currentTimeMillis))
     }
-    val cutoutTopPadding = WindowInsets.displayCutout.asPaddingValues().calculateTopPadding()
-    val immersiveTopPadding = if (cutoutTopPadding > 8.dp) cutoutTopPadding else 10.dp
+
+    val view = LocalView.current
+    val density = LocalDensity.current
+    val cutoutTopFromInsets = WindowInsets.displayCutout.asPaddingValues().calculateTopPadding()
+    val rootCutout = ViewCompat.getRootWindowInsets(view)?.displayCutout
+    val topRectWidthPx = rootCutout?.boundingRects
+        ?.filter { it.top <= 16 && it.height() > 0 }
+        ?.maxOfOrNull { it.width() }
+        ?: 0
+    val hasNotch = cutoutTopFromInsets > 14.dp
+    val hasWideNotch = hasNotch && with(density) { topRectWidthPx.toDp() > 64.dp }
+
+    // Keep left clock and right battery locked inside the notch ears on notched phones,
+    // instead of pushing the whole status bar down below the notch.
+    val statusRowHeight = if (hasNotch) cutoutTopFromInsets.coerceAtLeast(36.dp) else 36.dp
+    val topOuterPadding = if (isFullScreenImmersive) {
+        if (hasNotch) 0.dp else 8.dp
+    } else {
+        0.dp
+    }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .then(
-                if (isFullScreenImmersive) Modifier.padding(top = immersiveTopPadding)
+                if (isFullScreenImmersive) Modifier.padding(top = topOuterPadding)
                 else Modifier.statusBarsPadding()
             )
-            .padding(horizontal = 18.dp, vertical = 6.dp),
+            .padding(horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         if (isJiggleMode) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(top = if (hasNotch) cutoutTopFromInsets else 4.dp)
                     .height(44.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -178,29 +204,26 @@ fun IosStatusBarAndIsland(
                 }
             }
         } else {
-            Box(
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            Box(modifier = Modifier.fillMaxWidth()) {
+                // Status row pinned in the top ears (clock left, signal + wifi + battery right)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(34.dp),
+                        .height(statusRowHeight),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Left: iOS Status Clock
                     Text(
                         text = timeText,
                         color = Color.White,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 15.sp,
-                        modifier = Modifier.padding(start = 4.dp)
+                        fontSize = 14.5.sp,
+                        modifier = Modifier.padding(start = 6.dp)
                     )
 
-                    // Right: Signal + Wi-Fi + Battery + Control Center tap
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                         modifier = Modifier
                             .clip(RoundedCornerShape(14.dp))
                             .clickable(onClick = onOpenControlCenter)
@@ -213,18 +236,29 @@ fun IosStatusBarAndIsland(
                                 imageVector = Icons.Default.Wifi,
                                 contentDescription = "Wi-Fi Connected",
                                 tint = Color.White,
-                                modifier = Modifier.size(15.dp)
+                                modifier = Modifier.size(14.dp)
                             )
                         }
                         IosBatteryGlyph(batteryStatus = batteryStatus)
                     }
                 }
 
-                // Center: Interactive Dynamic Island
+                // Dynamic Island: on wide-notch phones, keep compact tap target discreet or drop below notch when active/expanded
                 if (enableDynamicIsland) {
+                    val isExpanded = dynamicIslandMode != DynamicIslandMode.COMPACT
+                    val hasActiveActivity = isMediaPlaying || timerRemainingSeconds > 0 || isFlashlightOn
+                    val islandTopOffset = when {
+                        isExpanded && hasNotch -> cutoutTopFromInsets + 2.dp
+                        hasWideNotch && hasActiveActivity -> cutoutTopFromInsets + 2.dp
+                        hasWideNotch -> 0.dp
+                        hasNotch -> ((cutoutTopFromInsets - 30.dp) / 2f).coerceAtLeast(2.dp)
+                        else -> 2.dp
+                    }
+
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
+                            .padding(top = islandTopOffset)
                             .animateContentSize(
                                 animationSpec = spring(
                                     dampingRatio = Spring.DampingRatioLowBouncy,
@@ -232,22 +266,46 @@ fun IosStatusBarAndIsland(
                                 )
                             )
                     ) {
-                        DynamicIslandCapsule(
-                            mode = dynamicIslandMode,
-                            isMediaPlaying = isMediaPlaying,
-                            mediaTrackTitle = mediaTrackTitle,
-                            mediaTrackArtist = mediaTrackArtist,
-                            timerRemainingSeconds = timerRemainingSeconds,
-                            isTimerRunning = isTimerRunning,
-                            isFlashlightOn = isFlashlightOn,
-                            onToggleExpand = onToggleIsland,
-                            onToggleMediaPlay = onToggleMediaPlay,
-                            onNextMediaTrack = onNextMediaTrack,
-                            onStartTimer = onStartTimer,
-                            onToggleTimerPause = onToggleTimerPause,
-                            onCancelTimer = onCancelTimer,
-                            onOpenControlCenter = onOpenControlCenter
-                        )
+                        if (hasWideNotch && !isExpanded && !hasActiveActivity) {
+                            // Invisible/subtle touch pill below notch edge so user can still tap to expand Dynamic Island
+                            Box(
+                                modifier = Modifier
+                                    .padding(top = (cutoutTopFromInsets - 6.dp).coerceAtLeast(18.dp))
+                                    .width(90.dp)
+                                    .height(14.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0x66000000))
+                                    .border(0.5.dp, Color(0x33FFFFFF), CircleShape)
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        onClick = onToggleIsland
+                                    )
+                                    .testTag("dynamic_island_capsule")
+                            )
+                        } else {
+                            DynamicIslandCapsule(
+                                mode = dynamicIslandMode,
+                                isMediaPlaying = isMediaPlaying,
+                                mediaTrackTitle = mediaTrackTitle,
+                                mediaTrackArtist = mediaTrackArtist,
+                                audioPositionMs = audioPositionMs,
+                                audioDurationMs = audioDurationMs,
+                                hasAudioPlaylist = hasAudioPlaylist,
+                                timerRemainingSeconds = timerRemainingSeconds,
+                                isTimerRunning = isTimerRunning,
+                                isFlashlightOn = isFlashlightOn,
+                                onToggleExpand = onToggleIsland,
+                                onPickLocalMusic = onPickLocalMusic,
+                                onToggleMediaPlay = onToggleMediaPlay,
+                                onPreviousMediaTrack = onPreviousMediaTrack,
+                                onNextMediaTrack = onNextMediaTrack,
+                                onStartTimer = onStartTimer,
+                                onToggleTimerPause = onToggleTimerPause,
+                                onCancelTimer = onCancelTimer,
+                                onOpenControlCenter = onOpenControlCenter
+                            )
+                        }
                     }
                 }
             }
@@ -261,11 +319,16 @@ private fun DynamicIslandCapsule(
     isMediaPlaying: Boolean,
     mediaTrackTitle: String,
     mediaTrackArtist: String,
+    audioPositionMs: Long,
+    audioDurationMs: Long,
+    hasAudioPlaylist: Boolean,
     timerRemainingSeconds: Int,
     isTimerRunning: Boolean,
     isFlashlightOn: Boolean,
     onToggleExpand: () -> Unit,
+    onPickLocalMusic: () -> Unit,
     onToggleMediaPlay: () -> Unit,
+    onPreviousMediaTrack: () -> Unit,
     onNextMediaTrack: () -> Unit,
     onStartTimer: () -> Unit,
     onToggleTimerPause: () -> Unit,
@@ -294,8 +357,8 @@ private fun DynamicIslandCapsule(
         if (!isExpanded) {
             Row(
                 modifier = Modifier
-                    .height(32.dp)
-                    .padding(horizontal = if (hasActiveActivity) 12.dp else 18.dp),
+                    .height(30.dp)
+                    .padding(horizontal = if (hasActiveActivity) 12.dp else 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -315,7 +378,6 @@ private fun DynamicIslandCapsule(
                         )
                     }
                 } else {
-                    // Subtle camera lens dot
                     Box(
                         modifier = Modifier
                             .size(10.dp)
@@ -324,7 +386,7 @@ private fun DynamicIslandCapsule(
                     )
                 }
 
-                Spacer(Modifier.width(if (hasActiveActivity) 24.dp else 44.dp))
+                Spacer(Modifier.width(if (hasActiveActivity) 20.dp else 38.dp))
 
                 if (timerRemainingSeconds > 0) {
                     val mins = timerRemainingSeconds / 60
@@ -375,11 +437,11 @@ private fun DynamicIslandCapsule(
         } else {
             Column(
                 modifier = Modifier
-                    .width(332.dp)
+                    .width(334.dp)
                     .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                if (mode == DynamicIslandMode.EXPANDED_TIMER || timerRemainingSeconds > 0) {
+                if (mode == DynamicIslandMode.EXPANDED_TIMER && timerRemainingSeconds > 0) {
                     val mins = timerRemainingSeconds / 60
                     val secs = timerRemainingSeconds % 60
                     Row(
@@ -406,11 +468,7 @@ private fun DynamicIslandCapsule(
                                 )
                             }
                             Column {
-                                Text(
-                                    text = "Timer",
-                                    color = Color(0xFFAEAEB2),
-                                    fontSize = 12.sp
-                                )
+                                Text(text = "Timer", color = Color(0xFFAEAEB2), fontSize = 12.sp)
                                 Text(
                                     text = String.format(Locale.US, "%02d:%02d", mins, secs),
                                     color = IosOrange,
@@ -461,16 +519,16 @@ private fun DynamicIslandCapsule(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(42.dp)
+                                    .size(40.dp)
                                     .clip(RoundedCornerShape(11.dp))
-                                    .background(Brush.linearGradient(listOf(IosPurple, IosBlue))),
+                                    .background(Brush.linearGradient(listOf(Color(0xFFFA243C), IosPurple))),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.MusicNote,
                                     contentDescription = null,
                                     tint = Color.White,
-                                    modifier = Modifier.size(22.dp)
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
                             Column {
@@ -491,11 +549,19 @@ private fun DynamicIslandCapsule(
                                 )
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (hasAudioPlaylist) {
+                                IconButton(
+                                    onClick = onPreviousMediaTrack,
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(Icons.Default.SkipPrevious, contentDescription = "Previous", tint = Color.White, modifier = Modifier.size(20.dp))
+                                }
+                            }
                             IconButton(
-                                onClick = onToggleMediaPlay,
+                                onClick = if (hasAudioPlaylist) onToggleMediaPlay else onPickLocalMusic,
                                 modifier = Modifier
-                                    .size(36.dp)
+                                    .size(34.dp)
                                     .clip(CircleShape)
                                     .background(Color(0x28FFFFFF))
                             ) {
@@ -505,19 +571,32 @@ private fun DynamicIslandCapsule(
                                     tint = Color.White
                                 )
                             }
-                            IconButton(
-                                onClick = onNextMediaTrack,
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0x28FFFFFF))
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.SkipNext,
-                                    contentDescription = "Next Track",
-                                    tint = Color.White
-                                )
+                            if (hasAudioPlaylist) {
+                                IconButton(
+                                    onClick = onNextMediaTrack,
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(Icons.Default.SkipNext, contentDescription = "Next Track", tint = Color.White, modifier = Modifier.size(20.dp))
+                                }
                             }
+                        }
+                    }
+
+                    if (hasAudioPlaylist && audioDurationMs > 0L) {
+                        val progress = (audioPositionMs.toFloat() / audioDurationMs.toFloat()).coerceIn(0f, 1f)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(4.dp)
+                                .clip(CircleShape)
+                                .background(Color(0x33FFFFFF))
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(progress)
+                                    .height(4.dp)
+                                    .background(Color.White, CircleShape)
+                            )
                         }
                     }
                 }
@@ -532,20 +611,32 @@ private fun DynamicIslandCapsule(
                             .weight(1f)
                             .clip(RoundedCornerShape(14.dp))
                             .background(Color(0x22FFFFFF))
+                            .clickable(onClick = onPickLocalMusic)
+                            .padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(Icons.Default.LibraryMusic, contentDescription = null, tint = Color(0xFFFF375F), modifier = Modifier.size(14.dp))
+                            Text("Pick Audio", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color(0x22FFFFFF))
                             .clickable(onClick = onStartTimer)
                             .padding(vertical = 8.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Timer,
-                                contentDescription = null,
-                                tint = IosOrange,
-                                modifier = Modifier.size(15.dp)
-                            )
+                            Icon(Icons.Default.Timer, contentDescription = null, tint = IosOrange, modifier = Modifier.size(14.dp))
                             Text("5m Timer", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                         }
                     }
@@ -563,14 +654,9 @@ private fun DynamicIslandCapsule(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Tune,
-                                contentDescription = null,
-                                tint = IosTeal,
-                                modifier = Modifier.size(15.dp)
-                            )
+                            Icon(Icons.Default.Tune, contentDescription = null, tint = IosTeal, modifier = Modifier.size(14.dp))
                             Text("Controls", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                         }
                     }
@@ -582,7 +668,7 @@ private fun DynamicIslandCapsule(
 
 @Composable
 private fun IosSignalBars() {
-    Canvas(modifier = Modifier.size(width = 16.dp, height = 11.dp)) {
+    Canvas(modifier = Modifier.size(width = 15.dp, height = 10.dp)) {
         val barWidth = size.width / 5.5f
         val gap = barWidth * 0.45f
         val heights = listOf(0.32f, 0.52f, 0.74f, 1.0f)
@@ -604,11 +690,11 @@ private fun IosBatteryGlyph(batteryStatus: BatteryStatus) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         Box(
             modifier = Modifier
-                .width(24.dp)
-                .height(12.dp)
-                .clip(RoundedCornerShape(4.dp))
-                .border(1.dp, Color(0xBBFFFFFF), RoundedCornerShape(4.dp))
-                .padding(1.8.dp)
+                .width(23.dp)
+                .height(11.5.dp)
+                .clip(RoundedCornerShape(3.5.dp))
+                .border(1.dp, Color(0xBBFFFFFF), RoundedCornerShape(3.5.dp))
+                .padding(1.6.dp)
         ) {
             val fraction = (batteryStatus.levelPercent / 100f).coerceIn(0.08f, 1f)
             val fillColor = when {
@@ -619,7 +705,7 @@ private fun IosBatteryGlyph(batteryStatus: BatteryStatus) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth(fraction)
-                    .height(9.dp)
+                    .height(8.5.dp)
                     .clip(RoundedCornerShape(2.dp))
                     .background(fillColor)
             )

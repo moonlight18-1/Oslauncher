@@ -1,10 +1,14 @@
 package com.example.viewmodel
 
 import android.app.Application
+import android.content.Intent
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.AppRepository
+import com.example.data.AudioPlayerManager
 import com.example.data.LauncherPreferencesRepository
+import com.example.data.LocalAudioTrack
 import com.example.data.PersistedLayout
 import com.example.data.QuickMathEvaluator
 import com.example.model.AppCategory
@@ -56,8 +60,12 @@ data class LauncherUiState(
     val mediaVolume: Float = 0.6f,
     val screenBrightness: Float = 0.85f,
     val isMediaPlaying: Boolean = false,
-    val mediaTrackTitle: String = "Midnight City",
-    val mediaTrackArtist: String = "Ambient Mix",
+    val audioPlaylist: List<LocalAudioTrack> = emptyList(),
+    val currentTrackIndex: Int = 0,
+    val mediaTrackTitle: String = "No Music Selected",
+    val mediaTrackArtist: String = "Tap + to pick phone audio",
+    val audioPositionMs: Long = 0L,
+    val audioDurationMs: Long = 0L,
     val timerRemainingSeconds: Int = 0,
     val isTimerRunning: Boolean = false,
     val statusBannerMessage: String? = null
@@ -67,13 +75,19 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     private val appRepo = AppRepository(application)
     private val prefsRepo = LauncherPreferencesRepository(application)
+    private val audioPlayer = AudioPlayerManager(application)
+    private var hasPreparedAudioTrack = false
 
     private val _uiState = MutableStateFlow(LauncherUiState())
     val uiState: StateFlow<LauncherUiState> = _uiState.asStateFlow()
 
     init {
+        audioPlayer.setOnCompletionListener {
+            nextMediaTrack()
+        }
         observeSettings()
         refreshInstalledAppsAndLayout()
+        loadSavedPlaylist()
         startLiveTelemetryLoop()
     }
 
@@ -112,16 +126,45 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                         state.timerRemainingSeconds
                     }
                     val stillRunning = state.isTimerRunning && nextTimer > 0
+                    val playingNow = audioPlayer.isActuallyPlaying()
+                    val posMs = if (hasPreparedAudioTrack) audioPlayer.getCurrentPositionMs() else state.audioPositionMs
+                    val durMs = if (hasPreparedAudioTrack && audioPlayer.getDurationMs() > 0) {
+                        audioPlayer.getDurationMs()
+                    } else {
+                        state.audioDurationMs
+                    }
                     state.copy(
                         batteryStatus = battery,
                         isWifiConnected = wifi,
                         mediaVolume = vol,
                         isDefaultLauncher = isDefault,
+                        isMediaPlaying = playingNow,
+                        audioPositionMs = posMs,
+                        audioDurationMs = durMs,
                         timerRemainingSeconds = nextTimer,
                         isTimerRunning = stillRunning
                     )
                 }
                 delay(1000L)
+            }
+        }
+    }
+
+    private fun loadSavedPlaylist() {
+        viewModelScope.launch {
+            val savedUris = prefsRepo.loadAudioPlaylistUris()
+            if (savedUris.isNotEmpty()) {
+                val tracks = savedUris.map { audioPlayer.extractMetadata(it) }
+                val first = tracks.first()
+                _uiState.update {
+                    it.copy(
+                        audioPlaylist = tracks,
+                        currentTrackIndex = 0,
+                        mediaTrackTitle = first.title,
+                        mediaTrackArtist = first.artist,
+                        audioDurationMs = first.durationMs
+                    )
+                }
             }
         }
     }
@@ -481,25 +524,107 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         _uiState.update { it.copy(dynamicIslandMode = DynamicIslandMode.COMPACT) }
     }
 
+    fun addLocalAudioUris(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        val contentResolver = getApplication<Application>().contentResolver
+        uris.forEach { uri ->
+            runCatching {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+        }
+        viewModelScope.launch {
+            val newTracks = uris.map { audioPlayer.extractMetadata(it.toString()) }
+            val existing = _uiState.value.audioPlaylist
+            val merged = (existing + newTracks).distinctBy { it.uriString }
+            val startIdx = existing.size.coerceAtMost((merged.size - 1).coerceAtLeast(0))
+            prefsRepo.saveAudioPlaylistUris(merged.map { it.uriString })
+
+            val targetTrack = merged.getOrNull(startIdx) ?: return@launch
+            val started = audioPlayer.playUri(targetTrack.uriString)
+            hasPreparedAudioTrack = started
+            _uiState.update {
+                it.copy(
+                    audioPlaylist = merged,
+                    currentTrackIndex = startIdx,
+                    mediaTrackTitle = targetTrack.title,
+                    mediaTrackArtist = targetTrack.artist,
+                    audioDurationMs = targetTrack.durationMs,
+                    audioPositionMs = 0L,
+                    isMediaPlaying = started,
+                    statusBannerMessage = if (started) "Playing ${targetTrack.title}" else "Could not play selected audio file"
+                )
+            }
+        }
+    }
+
     fun toggleMediaPlayback() {
-        _uiState.update { it.copy(isMediaPlaying = !it.isMediaPlaying) }
+        val state = _uiState.value
+        if (state.audioPlaylist.isEmpty()) {
+            showBanner("Tap + on Music player to choose audio files from your phone")
+            return
+        }
+        if (state.isMediaPlaying) {
+            audioPlayer.pause()
+            _uiState.update { it.copy(isMediaPlaying = false) }
+        } else {
+            val resumed = if (hasPreparedAudioTrack) audioPlayer.resume() else false
+            if (resumed) {
+                _uiState.update { it.copy(isMediaPlaying = true) }
+            } else {
+                playTrackAtIndex(state.currentTrackIndex)
+            }
+        }
     }
 
     fun nextMediaTrack() {
-        val tracks = listOf(
-            "Midnight City" to "Ambient Mix",
-            "Titanium Horizon" to "Spatial Audio",
-            "Glass & Silk" to "Chill Beats"
-        )
-        val currentIdx = tracks.indexOfFirst { it.first == _uiState.value.mediaTrackTitle }
-        val next = tracks[(currentIdx + 1) % tracks.size]
+        val playlist = _uiState.value.audioPlaylist
+        if (playlist.isEmpty()) {
+            showBanner("Tap + to add songs from your phone")
+            return
+        }
+        val nextIdx = (_uiState.value.currentTrackIndex + 1) % playlist.size
+        playTrackAtIndex(nextIdx)
+    }
+
+    fun previousMediaTrack() {
+        val playlist = _uiState.value.audioPlaylist
+        if (playlist.isEmpty()) return
+        val prevIdx = if (_uiState.value.currentTrackIndex <= 0) playlist.lastIndex else _uiState.value.currentTrackIndex - 1
+        playTrackAtIndex(prevIdx)
+    }
+
+    fun seekMediaToFraction(fraction: Float) {
+        val dur = _uiState.value.audioDurationMs
+        if (dur <= 0L || !hasPreparedAudioTrack) return
+        val targetMs = (fraction.coerceIn(0f, 1f) * dur).toInt()
+        audioPlayer.seekTo(targetMs)
+        _uiState.update { it.copy(audioPositionMs = targetMs.toLong()) }
+    }
+
+    private fun playTrackAtIndex(index: Int) {
+        val playlist = _uiState.value.audioPlaylist
+        val track = playlist.getOrNull(index) ?: return
+        val started = audioPlayer.playUri(track.uriString)
+        hasPreparedAudioTrack = started
         _uiState.update {
             it.copy(
-                mediaTrackTitle = next.first,
-                mediaTrackArtist = next.second,
-                isMediaPlaying = true
+                currentTrackIndex = index,
+                mediaTrackTitle = track.title,
+                mediaTrackArtist = track.artist,
+                audioDurationMs = track.durationMs,
+                audioPositionMs = 0L,
+                isMediaPlaying = started,
+                statusBannerMessage = if (!started) "Unable to play ${track.title}" else null
             )
         }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        audioPlayer.release()
     }
 
     fun startQuickTimer(seconds: Int = 300) {

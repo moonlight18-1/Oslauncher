@@ -3,8 +3,10 @@ package com.example
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -58,6 +60,7 @@ import com.example.ui.components.ExpandedFolderOverlay
 import com.example.ui.components.HomePageGrid
 import com.example.ui.components.IosBottomDockArea
 import com.example.ui.components.IosStatusBarAndIsland
+import com.example.ui.components.MusicWidgetState
 import com.example.ui.components.WallpaperBackground
 import com.example.ui.screens.AppLibraryScreen
 import com.example.ui.screens.ControlCenterOverlay
@@ -141,6 +144,38 @@ private fun OSLauncherRoot(
             delay(2400L)
             viewModel.dismissBanner()
         }
+    }
+
+    val audioPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            viewModel.addLocalAudioUris(uris)
+        }
+    }
+    val pickLocalMusic: () -> Unit = {
+        audioPickerLauncher.launch(arrayOf("audio/*"))
+    }
+    val musicWidgetState = remember(
+        state.isMediaPlaying,
+        state.mediaTrackTitle,
+        state.mediaTrackArtist,
+        state.audioPositionMs,
+        state.audioDurationMs,
+        state.audioPlaylist.isNotEmpty()
+    ) {
+        MusicWidgetState(
+            isPlaying = state.isMediaPlaying,
+            trackTitle = state.mediaTrackTitle,
+            trackArtist = state.mediaTrackArtist,
+            positionMs = state.audioPositionMs,
+            durationMs = state.audioDurationMs,
+            hasPlaylist = state.audioPlaylist.isNotEmpty(),
+            onPickMusic = pickLocalMusic,
+            onTogglePlay = viewModel::toggleMediaPlayback,
+            onPrevious = viewModel::previousMediaTrack,
+            onNext = viewModel::nextMediaTrack
+        )
     }
 
     val totalPages = state.pages.size.coerceAtLeast(1) + 1 // +1 for App Library
@@ -238,11 +273,16 @@ private fun OSLauncherRoot(
                     isMediaPlaying = state.isMediaPlaying,
                     mediaTrackTitle = state.mediaTrackTitle,
                     mediaTrackArtist = state.mediaTrackArtist,
+                    audioPositionMs = state.audioPositionMs,
+                    audioDurationMs = state.audioDurationMs,
+                    hasAudioPlaylist = state.audioPlaylist.isNotEmpty(),
                     timerRemainingSeconds = state.timerRemainingSeconds,
                     isTimerRunning = state.isTimerRunning,
                     isFlashlightOn = state.isFlashlightOn,
                     onToggleIsland = viewModel::toggleDynamicIslandExpand,
+                    onPickLocalMusic = pickLocalMusic,
                     onToggleMediaPlay = viewModel::toggleMediaPlayback,
+                    onPreviousMediaTrack = viewModel::previousMediaTrack,
                     onNextMediaTrack = viewModel::nextMediaTrack,
                     onStartTimer = { viewModel.startQuickTimer(300) },
                     onToggleTimerPause = viewModel::toggleTimerPause,
@@ -265,6 +305,7 @@ private fun OSLauncherRoot(
                             settings = state.settings,
                             batteryStatus = state.batteryStatus,
                             currentTimeMillis = currentTimeMillis,
+                            musicState = musicWidgetState,
                             isJiggleMode = state.isJiggleMode,
                             onLaunchApp = viewModel::launchApp,
                             onOpenFolder = viewModel::openFolder,
@@ -410,6 +451,7 @@ private fun OSLauncherRoot(
                 isFocusSilentOn = state.isFocusSilentOn,
                 isDarkAppearance = state.settings.isDarkAppearance,
                 isMediaPlaying = state.isMediaPlaying,
+                hasAudioPlaylist = state.audioPlaylist.isNotEmpty(),
                 mediaTrackTitle = state.mediaTrackTitle,
                 mediaTrackArtist = state.mediaTrackArtist,
                 brightnessFraction = state.screenBrightness,
@@ -421,7 +463,9 @@ private fun OSLauncherRoot(
                 onToggleFocusSilent = viewModel::toggleFocusSilent,
                 onToggleFlashlight = viewModel::toggleFlashlight,
                 onToggleDarkAppearance = viewModel::toggleDarkAppearance,
+                onPickLocalMusic = pickLocalMusic,
                 onToggleMediaPlay = viewModel::toggleMediaPlayback,
+                onPreviousMediaTrack = viewModel::previousMediaTrack,
                 onNextMediaTrack = viewModel::nextMediaTrack,
                 onStartTimer = { viewModel.startQuickTimer(300) },
                 onBrightnessChange = viewModel::updateScreenBrightness,

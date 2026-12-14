@@ -25,9 +25,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -71,6 +78,19 @@ import java.util.TimeZone
 import kotlin.math.cos
 import kotlin.math.sin
 
+data class MusicWidgetState(
+    val isPlaying: Boolean = false,
+    val trackTitle: String = "No Music Selected",
+    val trackArtist: String = "Tap + to pick phone audio",
+    val positionMs: Long = 0L,
+    val durationMs: Long = 0L,
+    val hasPlaylist: Boolean = false,
+    val onPickMusic: () -> Unit = {},
+    val onTogglePlay: () -> Unit = {},
+    val onPrevious: () -> Unit = {},
+    val onNext: () -> Unit = {}
+)
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun IosWidgetCard(
@@ -78,6 +98,7 @@ fun IosWidgetCard(
     settings: LauncherSettings,
     batteryStatus: BatteryStatus,
     currentTimeMillis: Long,
+    musicState: MusicWidgetState,
     isJiggleMode: Boolean,
     phaseSeed: Int,
     onLongPress: () -> Unit,
@@ -98,6 +119,7 @@ fun IosWidgetCard(
                         when (widget.type) {
                             WidgetType.WEATHER -> onCycleWeather()
                             WidgetType.QUICK_NOTES -> onOpenNoteEditor()
+                            WidgetType.MUSIC -> if (!musicState.hasPlaylist) musicState.onPickMusic()
                             else -> Unit
                         }
                     }
@@ -124,6 +146,7 @@ fun IosWidgetCard(
                     WidgetType.FITNESS -> FitnessWidgetContent()
                     WidgetType.PHOTOS -> PhotosWidgetContent()
                     WidgetType.QUICK_NOTES -> QuickNotesWidgetContent(settings.quickNoteText, settings.isDarkAppearance)
+                    WidgetType.MUSIC -> MusicWidgetContent(musicState)
                 }
             }
 
@@ -652,5 +675,136 @@ private fun QuickNotesWidgetContent(noteText: String, darkMode: Boolean) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(12.dp)
         )
+    }
+}
+
+@Composable
+private fun MusicWidgetContent(musicState: MusicWidgetState) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.linearGradient(
+                    listOf(Color(0xFFFA243C), Color(0xFFDF1B4F), Color(0xFF8E1B5E))
+                )
+            )
+            .padding(14.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0x33FFFFFF)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MusicNote,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = musicState.trackTitle,
+                            color = Color.White,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = musicState.trackArtist,
+                            color = Color(0xDDFFE5EC),
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color(0x38FFFFFF))
+                        .clickable(onClick = musicState.onPickMusic)
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .testTag("widget_pick_music_button")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(Icons.Default.LibraryMusic, contentDescription = "Pick Audio", tint = Color.White, modifier = Modifier.size(14.dp))
+                        Text("Files", color = Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+
+            if (musicState.hasPlaylist && musicState.durationMs > 0L) {
+                val progress = (musicState.positionMs.toFloat() / musicState.durationMs.toFloat()).coerceIn(0f, 1f)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(CircleShape)
+                        .background(Color(0x44FFFFFF))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(progress)
+                            .height(4.dp)
+                            .background(Color.White, CircleShape)
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    onClick = musicState.onPrevious,
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(Icons.Default.SkipPrevious, contentDescription = "Previous Track", tint = Color.White, modifier = Modifier.size(24.dp))
+                }
+                IconButton(
+                    onClick = if (musicState.hasPlaylist) musicState.onTogglePlay else musicState.onPickMusic,
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(Color(0x38FFFFFF))
+                ) {
+                    Icon(
+                        imageVector = if (musicState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = "Play or Pause",
+                        tint = Color.White,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+                IconButton(
+                    onClick = musicState.onNext,
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(Icons.Default.SkipNext, contentDescription = "Next Track", tint = Color.White, modifier = Modifier.size(24.dp))
+                }
+            }
+        }
     }
 }

@@ -60,7 +60,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -96,6 +98,7 @@ fun rememberJiggleAngle(enabled: Boolean, phaseOffset: Int): Float {
 fun IosAppIconTile(
     app: InstalledApp,
     showLabel: Boolean,
+    useIosStyleIcons: Boolean = true,
     isJiggleMode: Boolean,
     phaseSeed: Int,
     onTap: () -> Unit,
@@ -106,6 +109,7 @@ fun IosAppIconTile(
     iconSize: Dp = 60.dp,
     modifier: Modifier = Modifier
 ) {
+    val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -126,14 +130,17 @@ fun IosAppIconTile(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = { if (!isJiggleMode) onTap() },
-                onLongClick = onLongPress
+                onLongClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onLongPress()
+                }
             )
             .padding(vertical = 4.dp)
             .testTag("app_tile_${app.packageName}"),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(contentAlignment = Alignment.TopStart) {
-            SquircleAppGraphic(app = app, size = iconSize)
+            SquircleAppGraphic(app = app, size = iconSize, useIosStyleIcons = useIosStyleIcons)
 
             if (isJiggleMode && onRemove != null) {
                 Box(
@@ -217,10 +224,14 @@ fun IosAppIconTile(
 fun SquircleAppGraphic(
     app: InstalledApp,
     size: Dp = 60.dp,
+    useIosStyleIcons: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val cornerRadius = size * 0.24f
     val shape = RoundedCornerShape(cornerRadius)
+    val iosPreset = remember(app.packageName, app.label, useIosStyleIcons) {
+        if (useIosStyleIcons) resolveIosIconPreset(app) else null
+    }
     Box(
         modifier = modifier
             .size(size)
@@ -230,7 +241,9 @@ fun SquircleAppGraphic(
             .border(0.6.dp, Color(0x44FFFFFF), shape),
         contentAlignment = Alignment.Center
     ) {
-        if (app.icon != null) {
+        if (iosPreset != null) {
+            IosPresetIconArtwork(preset = iosPreset, size = size)
+        } else if (app.icon != null) {
             Image(
                 bitmap = app.icon,
                 contentDescription = app.label,
@@ -264,6 +277,7 @@ fun IosFolderTile(
     folder: HomeSlotItem.FolderItem,
     appsMap: Map<String, InstalledApp>,
     showLabel: Boolean,
+    useIosStyleIcons: Boolean = true,
     isJiggleMode: Boolean,
     phaseSeed: Int,
     onTap: () -> Unit,
@@ -271,6 +285,7 @@ fun IosFolderTile(
     onRemove: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val haptic = LocalHapticFeedback.current
     val jiggleAngle = rememberJiggleAngle(isJiggleMode, phaseSeed)
     val previewApps = folder.packageNames.mapNotNull { appsMap[it] }.take(9)
 
@@ -281,7 +296,10 @@ fun IosFolderTile(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = { if (!isJiggleMode) onTap() },
-                onLongClick = onLongPress
+                onLongClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onLongPress()
+                }
             )
             .padding(vertical = 4.dp)
             .testTag("folder_tile_${folder.id}"),
@@ -308,7 +326,7 @@ fun IosFolderTile(
                             for (col in 0 until 3) {
                                 val app = previewApps.getOrNull(row * 3 + col)
                                 if (app != null) {
-                                    SquircleAppGraphic(app = app, size = 14.dp)
+                                    SquircleAppGraphic(app = app, size = 14.dp, useIosStyleIcons = useIosStyleIcons)
                                 } else {
                                     Spacer(Modifier.size(14.dp))
                                 }
@@ -357,6 +375,7 @@ fun IosFolderTile(
 fun ExpandedFolderOverlay(
     folder: HomeSlotItem.FolderItem,
     appsMap: Map<String, InstalledApp>,
+    useIosStyleIcons: Boolean = true,
     onRename: (String) -> Unit,
     onLaunchApp: (InstalledApp) -> Unit,
     onDismiss: () -> Unit,
@@ -428,6 +447,7 @@ fun ExpandedFolderOverlay(
                         IosAppIconTile(
                             app = app,
                             showLabel = true,
+                            useIosStyleIcons = useIosStyleIcons,
                             isJiggleMode = false,
                             phaseSeed = 0,
                             onTap = { onLaunchApp(app) },
@@ -444,6 +464,7 @@ fun ExpandedFolderOverlay(
 fun AppContextMenuOverlay(
     app: InstalledApp,
     isInDock: Boolean,
+    useIosStyleIcons: Boolean = true,
     onDismiss: () -> Unit,
     onEditHomeScreen: () -> Unit,
     onToggleDock: () -> Unit,
@@ -473,7 +494,7 @@ fun AppContextMenuOverlay(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            SquircleAppGraphic(app = app, size = 68.dp)
+            SquircleAppGraphic(app = app, size = 68.dp, useIosStyleIcons = useIosStyleIcons)
             Text(
                 text = app.label,
                 color = Color.White,

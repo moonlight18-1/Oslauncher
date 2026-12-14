@@ -230,6 +230,7 @@ fun HomePageGrid(
                                                 IosAppIconTile(
                                                     app = app,
                                                     showLabel = settings.showAppLabels,
+                                                    useIosStyleIcons = settings.useIosStyleIcons,
                                                     isJiggleMode = isJiggleMode,
                                                     phaseSeed = rowIdx * 4 + col,
                                                     onTap = { onLaunchApp(app) },
@@ -245,6 +246,7 @@ fun HomePageGrid(
                                                 folder = slot,
                                                 appsMap = appsMap,
                                                 showLabel = settings.showAppLabels,
+                                                useIosStyleIcons = settings.useIosStyleIcons,
                                                 isJiggleMode = isJiggleMode,
                                                 phaseSeed = rowIdx * 4 + col,
                                                 onTap = { onOpenFolder(slot) },
@@ -271,6 +273,8 @@ fun IosBottomDockArea(
     currentPage: Int,
     dockPackages: List<String>,
     appsMap: Map<String, InstalledApp>,
+    useIosStyleIcons: Boolean,
+    isFullScreenImmersive: Boolean,
     isJiggleMode: Boolean,
     onSelectPage: (Int) -> Unit,
     onOpenSpotlight: () -> Unit,
@@ -278,6 +282,7 @@ fun IosBottomDockArea(
     onLaunchApp: (InstalledApp) -> Unit,
     onAppLongPress: (InstalledApp) -> Unit,
     onRemoveFromDock: (InstalledApp) -> Unit,
+    onHomeIndicatorTap: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val dockApps = dockPackages.mapNotNull { appsMap[it] }
@@ -285,8 +290,8 @@ fun IosBottomDockArea(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .then(if (isFullScreenImmersive) Modifier.padding(bottom = 8.dp) else Modifier.navigationBarsPadding())
+            .padding(horizontal = 14.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -386,6 +391,7 @@ fun IosBottomDockArea(
                         IosAppIconTile(
                             app = app,
                             showLabel = false,
+                            useIosStyleIcons = useIosStyleIcons,
                             isJiggleMode = isJiggleMode,
                             phaseSeed = idx,
                             onTap = { onLaunchApp(app) },
@@ -397,5 +403,16 @@ fun IosBottomDockArea(
                 }
             }
         }
+
+        // Authentic iPhone Home Indicator Bar
+        Box(
+            modifier = Modifier
+                .width(136.dp)
+                .height(5.dp)
+                .clip(CircleShape)
+                .background(Color(0xCCFFFFFF))
+                .clickable(onClick = onHomeIndicatorTap)
+                .testTag("iphone_home_indicator")
+        )
     }
 }

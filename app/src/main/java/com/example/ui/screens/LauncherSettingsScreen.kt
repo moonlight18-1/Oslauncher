@@ -13,14 +13,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -74,6 +78,9 @@ fun LauncherSettingsScreen(
     onToggleShowAppLabels: () -> Unit,
     onToggleDynamicIsland: () -> Unit,
     onToggleLockScreenOnBoot: () -> Unit,
+    onToggleFullScreenImmersive: () -> Unit,
+    onToggleUseIosStyleIcons: () -> Unit,
+    onToggleAssistiveTouch: () -> Unit,
     onPreviewLockScreen: () -> Unit,
     onAddBlankPage: () -> Unit,
     onRefreshApps: () -> Unit,
@@ -99,7 +106,7 @@ fun LauncherSettingsScreen(
         modifier = modifier
             .fillMaxSize()
             .background(bg)
-            .statusBarsPadding()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
             .navigationBarsPadding()
             .testTag("launcher_settings_screen")
     ) {
@@ -315,6 +322,33 @@ fun LauncherSettingsScreen(
                             textColor = primaryText,
                             subtitleColor = secondaryText,
                             onCheckedChange = { onToggleLockScreenOnBoot() }
+                        )
+                        HorizontalDivider(color = dividerColor, thickness = 0.6.dp)
+                        SettingsSwitchRow(
+                            title = "Full-Screen Mode (Hide Nav Bar)",
+                            subtitle = "Hide Android navigation buttons & system status bar",
+                            checked = settings.isFullScreenImmersive,
+                            textColor = primaryText,
+                            subtitleColor = secondaryText,
+                            onCheckedChange = { onToggleFullScreenImmersive() }
+                        )
+                        HorizontalDivider(color = dividerColor, thickness = 0.6.dp)
+                        SettingsSwitchRow(
+                            title = "iOS Style System Icons",
+                            subtitle = "Use authentic iPhone icons for built-in apps",
+                            checked = settings.useIosStyleIcons,
+                            textColor = primaryText,
+                            subtitleColor = secondaryText,
+                            onCheckedChange = { onToggleUseIosStyleIcons() }
+                        )
+                        HorizontalDivider(color = dividerColor, thickness = 0.6.dp)
+                        SettingsSwitchRow(
+                            title = "AssistiveTouch Orb",
+                            subtitle = "Floating iPhone quick navigation menu button",
+                            checked = settings.enableAssistiveTouch,
+                            textColor = primaryText,
+                            subtitleColor = secondaryText,
+                            onCheckedChange = { onToggleAssistiveTouch() }
                         )
                     }
                 }

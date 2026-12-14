@@ -230,6 +230,15 @@ class AppRepository(private val context: Context) {
         }
     }
 
+    fun openCameraApp() {
+        runCatching {
+            val intent = Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        }
+    }
+
     fun openWebSearch(query: String) {
         runCatching {
             val encoded = Uri.encode(query)

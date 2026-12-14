@@ -17,10 +17,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,11 +45,15 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ui.components.AppContextMenuOverlay
+import com.example.ui.components.AssistiveTouchOrbOverlay
 import com.example.ui.components.ExpandedFolderOverlay
 import com.example.ui.components.HomePageGrid
 import com.example.ui.components.IosBottomDockArea
@@ -73,11 +79,35 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         setContent {
             val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+            LaunchedEffect(state.settings.isFullScreenImmersive) {
+                applyImmersiveSystemBars(state.settings.isFullScreenImmersive)
+            }
+
             OSLauncherTheme(darkTheme = state.settings.isDarkAppearance) {
                 OSLauncherRoot(state = state, viewModel = viewModel)
             }
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            applyImmersiveSystemBars(viewModel.uiState.value.settings.isFullScreenImmersive)
+        }
+    }
+
+    private fun applyImmersiveSystemBars(immersive: Boolean) {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        if (immersive) {
+            controller.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars())
         }
     }
 }
@@ -202,6 +232,7 @@ private fun OSLauncherRoot(
                     batteryStatus = state.batteryStatus,
                     isWifiConnected = state.isWifiConnected,
                     enableDynamicIsland = state.settings.enableDynamicIsland,
+                    isFullScreenImmersive = state.settings.isFullScreenImmersive,
                     dynamicIslandMode = state.dynamicIslandMode,
                     isJiggleMode = state.isJiggleMode,
                     isMediaPlaying = state.isMediaPlaying,
@@ -250,6 +281,7 @@ private fun OSLauncherRoot(
                         AppLibraryScreen(
                             categorizedApps = state.categorizedApps,
                             allAppsSorted = state.allAppsSorted,
+                            useIosStyleIcons = state.settings.useIosStyleIcons,
                             onLaunchApp = viewModel::launchApp,
                             onAddAppToHome = { app ->
                                 viewModel.addAppToHomeScreen(app)
@@ -269,16 +301,43 @@ private fun OSLauncherRoot(
                         currentPage = pagerState.currentPage,
                         dockPackages = state.dockPackages,
                         appsMap = state.installedApps,
+                        useIosStyleIcons = state.settings.useIosStyleIcons,
+                        isFullScreenImmersive = state.settings.isFullScreenImmersive,
                         isJiggleMode = state.isJiggleMode,
                         onSelectPage = { idx -> scope.launch { pagerState.animateScrollToPage(idx) } },
                         onOpenSpotlight = viewModel::openSpotlight,
                         onOpenSettings = viewModel::openSettings,
                         onLaunchApp = viewModel::launchApp,
                         onAppLongPress = viewModel::showAppContextMenu,
-                        onRemoveFromDock = viewModel::toggleAppInDock
+                        onRemoveFromDock = viewModel::toggleAppInDock,
+                        onHomeIndicatorTap = {
+                            if (state.isJiggleMode) {
+                                viewModel.exitJiggleMode()
+                            } else {
+                                scope.launch { pagerState.animateScrollToPage(0) }
+                            }
+                        }
                     )
                 }
             }
+        }
+
+        // Optional Floating iPhone AssistiveTouch Orb
+        if (state.settings.enableAssistiveTouch && !state.isLockScreenVisible && !state.isLoading) {
+            AssistiveTouchOrbOverlay(
+                onGoHome = {
+                    viewModel.closeControlCenter()
+                    viewModel.closeSpotlight()
+                    viewModel.closeSettings()
+                    viewModel.closeFolder()
+                    scope.launch { pagerState.animateScrollToPage(0) }
+                },
+                onOpenControlCenter = viewModel::openControlCenter,
+                onOpenSpotlight = viewModel::openSpotlight,
+                onOpenLockScreen = viewModel::showLockScreen,
+                onOpenWidgetGallery = viewModel::openWidgetGallery,
+                onOpenSettings = viewModel::openSettings
+            )
         }
 
         // Expanded Folder Overlay
@@ -291,6 +350,7 @@ private fun OSLauncherRoot(
                 ExpandedFolderOverlay(
                     folder = folder,
                     appsMap = state.installedApps,
+                    useIosStyleIcons = state.settings.useIosStyleIcons,
                     onRename = { newName -> viewModel.renameFolder(folder.id, newName) },
                     onLaunchApp = viewModel::launchApp,
                     onDismiss = viewModel::closeFolder
@@ -308,6 +368,7 @@ private fun OSLauncherRoot(
                 AppContextMenuOverlay(
                     app = target,
                     isInDock = target.packageName in state.dockPackages,
+                    useIosStyleIcons = state.settings.useIosStyleIcons,
                     onDismiss = viewModel::dismissAppContextMenu,
                     onEditHomeScreen = viewModel::enterJiggleMode,
                     onToggleDock = { viewModel.toggleAppInDock(target) },
@@ -329,6 +390,7 @@ private fun OSLauncherRoot(
                 allApps = state.allAppsSorted,
                 recentPackages = state.recentLaunchedPackages,
                 appsMap = state.installedApps,
+                useIosStyleIcons = state.settings.useIosStyleIcons,
                 onQueryChange = viewModel::updateSpotlightQuery,
                 onLaunchApp = viewModel::launchApp,
                 onSearchWeb = viewModel::searchOnWeb,
@@ -398,6 +460,9 @@ private fun OSLauncherRoot(
                 onToggleShowAppLabels = viewModel::toggleShowAppLabels,
                 onToggleDynamicIsland = viewModel::toggleEnableDynamicIsland,
                 onToggleLockScreenOnBoot = viewModel::toggleShowLockScreenOnBoot,
+                onToggleFullScreenImmersive = viewModel::toggleFullScreenImmersive,
+                onToggleUseIosStyleIcons = viewModel::toggleUseIosStyleIcons,
+                onToggleAssistiveTouch = viewModel::toggleAssistiveTouch,
                 onPreviewLockScreen = {
                     viewModel.closeSettings()
                     viewModel.showLockScreen()
@@ -429,7 +494,10 @@ private fun OSLauncherRoot(
                 batteryStatus = state.batteryStatus,
                 isFlashlightOn = state.isFlashlightOn,
                 onToggleFlashlight = viewModel::toggleFlashlight,
-                onOpenSettings = viewModel::openSettings,
+                onOpenCamera = {
+                    viewModel.unlockScreen()
+                    viewModel.openCameraApp()
+                },
                 onUnlock = viewModel::unlockScreen
             )
         }
@@ -444,14 +512,14 @@ private fun OSLauncherRoot(
         }
 
         // Floating Status Pill Banner
+        val bannerTop = WindowInsets.displayCutout.asPaddingValues().calculateTopPadding().coerceAtLeast(10.dp) + 46.dp
         AnimatedVisibility(
             visible = state.statusBannerMessage != null,
             enter = fadeIn() + slideInVertically { -it },
             exit = fadeOut() + slideOutVertically { -it },
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .statusBarsPadding()
-                .padding(top = 46.dp)
+                .padding(top = bannerTop)
         ) {
             state.statusBannerMessage?.let { msg ->
                 Box(

@@ -44,6 +44,9 @@ class LauncherPreferencesRepository(private val context: Context) {
         val SHOW_APP_LABELS = booleanPreferencesKey("show_app_labels")
         val ENABLE_DYNAMIC_ISLAND = booleanPreferencesKey("enable_dynamic_island")
         val SHOW_LOCK_SCREEN = booleanPreferencesKey("show_lock_screen")
+        val FULL_SCREEN_IMMERSIVE = booleanPreferencesKey("full_screen_immersive")
+        val USE_IOS_STYLE_ICONS = booleanPreferencesKey("use_ios_style_icons")
+        val ENABLE_ASSISTIVE_TOUCH = booleanPreferencesKey("enable_assistive_touch")
         val QUICK_NOTE_TEXT = stringPreferencesKey("quick_note_text")
         val WEATHER_CITY = stringPreferencesKey("weather_city")
         val WEATHER_TEMP_C = intPreferencesKey("weather_temp_c")
@@ -61,6 +64,9 @@ class LauncherPreferencesRepository(private val context: Context) {
             showAppLabels = prefs[Keys.SHOW_APP_LABELS] ?: true,
             enableDynamicIsland = prefs[Keys.ENABLE_DYNAMIC_ISLAND] ?: true,
             showLockScreenOnBoot = prefs[Keys.SHOW_LOCK_SCREEN] ?: false,
+            isFullScreenImmersive = prefs[Keys.FULL_SCREEN_IMMERSIVE] ?: true,
+            useIosStyleIcons = prefs[Keys.USE_IOS_STYLE_ICONS] ?: true,
+            enableAssistiveTouch = prefs[Keys.ENABLE_ASSISTIVE_TOUCH] ?: false,
             quickNoteText = prefs[Keys.QUICK_NOTE_TEXT]
                 ?: "Tap to edit quick note…\n• Swipe down for Spotlight\n• Swipe top-right for Control Center",
             weatherCity = prefs[Keys.WEATHER_CITY] ?: "Cupertino",
@@ -112,6 +118,9 @@ class LauncherPreferencesRepository(private val context: Context) {
             prefs[Keys.SHOW_APP_LABELS] = next.showAppLabels
             prefs[Keys.ENABLE_DYNAMIC_ISLAND] = next.enableDynamicIsland
             prefs[Keys.SHOW_LOCK_SCREEN] = next.showLockScreenOnBoot
+            prefs[Keys.FULL_SCREEN_IMMERSIVE] = next.isFullScreenImmersive
+            prefs[Keys.USE_IOS_STYLE_ICONS] = next.useIosStyleIcons
+            prefs[Keys.ENABLE_ASSISTIVE_TOUCH] = next.enableAssistiveTouch
             prefs[Keys.QUICK_NOTE_TEXT] = next.quickNoteText
             prefs[Keys.WEATHER_CITY] = next.weatherCity
             prefs[Keys.WEATHER_TEMP_C] = next.weatherTempC

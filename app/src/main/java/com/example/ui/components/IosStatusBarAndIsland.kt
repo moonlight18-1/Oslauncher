@@ -2,8 +2,13 @@ package com.example.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
@@ -16,6 +21,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -42,6 +50,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,6 +82,7 @@ fun IosStatusBarAndIsland(
     batteryStatus: BatteryStatus,
     isWifiConnected: Boolean,
     enableDynamicIsland: Boolean,
+    isFullScreenImmersive: Boolean,
     dynamicIslandMode: DynamicIslandMode,
     isJiggleMode: Boolean,
     isMediaPlaying: Boolean,
@@ -95,11 +105,16 @@ fun IosStatusBarAndIsland(
     val timeText = remember(currentTimeMillis / 10000L) {
         SimpleDateFormat("h:mm", Locale.US).format(Date(currentTimeMillis))
     }
+    val cutoutTopPadding = WindowInsets.displayCutout.asPaddingValues().calculateTopPadding()
+    val immersiveTopPadding = if (cutoutTopPadding > 8.dp) cutoutTopPadding else 10.dp
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .statusBarsPadding()
+            .then(
+                if (isFullScreenImmersive) Modifier.padding(top = immersiveTopPadding)
+                else Modifier.statusBarsPadding()
+            )
             .padding(horizontal = 18.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -328,10 +343,32 @@ private fun DynamicIslandCapsule(
                         modifier = Modifier.size(13.dp)
                     )
                 } else if (isMediaPlaying) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Box(Modifier.width(2.dp).height(8.dp).background(IosTeal, CircleShape))
-                        Box(Modifier.width(2.dp).height(12.dp).background(IosBlue, CircleShape))
-                        Box(Modifier.width(2.dp).height(6.dp).background(IosPurple, CircleShape))
+                    val eqTransition = rememberInfiniteTransition(label = "islandEq")
+                    val bar1 by eqTransition.animateFloat(
+                        initialValue = 4f,
+                        targetValue = 13f,
+                        animationSpec = infiniteRepeatable(tween(420), RepeatMode.Reverse),
+                        label = "eq1"
+                    )
+                    val bar2 by eqTransition.animateFloat(
+                        initialValue = 13f,
+                        targetValue = 5f,
+                        animationSpec = infiniteRepeatable(tween(340), RepeatMode.Reverse),
+                        label = "eq2"
+                    )
+                    val bar3 by eqTransition.animateFloat(
+                        initialValue = 6f,
+                        targetValue = 12f,
+                        animationSpec = infiniteRepeatable(tween(480), RepeatMode.Reverse),
+                        label = "eq3"
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(Modifier.width(2.dp).height(bar1.dp).background(IosTeal, CircleShape))
+                        Box(Modifier.width(2.dp).height(bar2.dp).background(IosBlue, CircleShape))
+                        Box(Modifier.width(2.dp).height(bar3.dp).background(IosPurple, CircleShape))
                     }
                 }
             }

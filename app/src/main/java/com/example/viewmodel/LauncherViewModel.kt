@@ -557,6 +557,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun openBluetoothSettings() = appRepo.openBluetoothSettings()
     fun openSystemSettings() = appRepo.openSystemSettings()
     fun openHomeLauncherPicker() = appRepo.openHomeLauncherPicker()
+    fun openCameraApp() = appRepo.openCameraApp()
 
     fun setWallpaper(option: WallpaperOption, customUri: String? = null) {
         viewModelScope.launch {
@@ -590,6 +591,24 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun toggleShowLockScreenOnBoot() {
         viewModelScope.launch {
             prefsRepo.updateSettings { it.copy(showLockScreenOnBoot = !it.showLockScreenOnBoot) }
+        }
+    }
+
+    fun toggleFullScreenImmersive() {
+        viewModelScope.launch {
+            prefsRepo.updateSettings { it.copy(isFullScreenImmersive = !it.isFullScreenImmersive) }
+        }
+    }
+
+    fun toggleUseIosStyleIcons() {
+        viewModelScope.launch {
+            prefsRepo.updateSettings { it.copy(useIosStyleIcons = !it.useIosStyleIcons) }
+        }
+    }
+
+    fun toggleAssistiveTouch() {
+        viewModelScope.launch {
+            prefsRepo.updateSettings { it.copy(enableAssistiveTouch = !it.enableAssistiveTouch) }
         }
     }
 

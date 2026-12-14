@@ -10,14 +10,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -64,6 +68,7 @@ fun SpotlightSearchOverlay(
     allApps: List<InstalledApp>,
     recentPackages: List<String>,
     appsMap: Map<String, InstalledApp>,
+    useIosStyleIcons: Boolean = true,
     onQueryChange: (String) -> Unit,
     onLaunchApp: (InstalledApp) -> Unit,
     onSearchWeb: (String) -> Unit,
@@ -90,7 +95,7 @@ fun SpotlightSearchOverlay(
                 indication = null,
                 onClick = onDismiss
             )
-            .statusBarsPadding()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
             .navigationBarsPadding()
             .padding(horizontal = 18.dp, vertical = 14.dp)
             .testTag("spotlight_overlay")
@@ -208,7 +213,7 @@ fun SpotlightSearchOverlay(
                                     .weight(1f)
                                     .clickable { onLaunchApp(app) }
                             ) {
-                                SquircleAppGraphic(app = app, size = 54.dp)
+                                SquircleAppGraphic(app = app, size = 54.dp, useIosStyleIcons = useIosStyleIcons)
                                 Spacer(Modifier.height(5.dp))
                                 Text(
                                     text = app.label,
@@ -240,7 +245,7 @@ fun SpotlightSearchOverlay(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            SquircleAppGraphic(app = app, size = 42.dp)
+                            SquircleAppGraphic(app = app, size = 42.dp, useIosStyleIcons = useIosStyleIcons)
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(app.label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                                 Text(app.category.displayName, color = Color(0xAAFFFFFF), fontSize = 12.sp)
@@ -284,7 +289,7 @@ fun WidgetGalleryOverlay(
                 indication = null,
                 onClick = onDismiss
             )
-            .statusBarsPadding()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
             .navigationBarsPadding()
             .padding(top = 40.dp)
     ) {

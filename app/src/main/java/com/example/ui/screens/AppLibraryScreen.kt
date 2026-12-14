@@ -56,6 +56,7 @@ import com.example.ui.theme.IosBlue
 fun AppLibraryScreen(
     categorizedApps: Map<AppCategory, List<InstalledApp>>,
     allAppsSorted: List<InstalledApp>,
+    useIosStyleIcons: Boolean = true,
     onLaunchApp: (InstalledApp) -> Unit,
     onAddAppToHome: (InstalledApp) -> Unit,
     modifier: Modifier = Modifier
@@ -154,7 +155,7 @@ fun AppLibraryScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier.weight(1f)
                         ) {
-                            SquircleAppGraphic(app = app, size = 44.dp)
+                            SquircleAppGraphic(app = app, size = 44.dp, useIosStyleIcons = useIosStyleIcons)
                             Column {
                                 Text(
                                     text = app.label,
@@ -220,7 +221,7 @@ fun AppLibraryScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier.clickable { onLaunchApp(app) }
                         ) {
-                            SquircleAppGraphic(app = app, size = 58.dp)
+                            SquircleAppGraphic(app = app, size = 58.dp, useIosStyleIcons = useIosStyleIcons)
                             Spacer(Modifier.height(5.dp))
                             Text(
                                 text = app.label,
@@ -246,6 +247,7 @@ fun AppLibraryScreen(
                     AppLibraryCategoryCard(
                         category = category,
                         apps = apps,
+                        useIosStyleIcons = useIosStyleIcons,
                         onLaunchApp = onLaunchApp,
                         onOpenCategory = { expandedCategory = category }
                     )
@@ -259,6 +261,7 @@ fun AppLibraryScreen(
 private fun AppLibraryCategoryCard(
     category: AppCategory,
     apps: List<InstalledApp>,
+    useIosStyleIcons: Boolean,
     onLaunchApp: (InstalledApp) -> Unit,
     onOpenCategory: () -> Unit
 ) {
@@ -283,12 +286,12 @@ private fun AppLibraryCategoryCard(
                 ) {
                     apps.getOrNull(0)?.let { app ->
                         Box(modifier = Modifier.clickable { onLaunchApp(app) }) {
-                            SquircleAppGraphic(app = app, size = 58.dp)
+                            SquircleAppGraphic(app = app, size = 58.dp, useIosStyleIcons = useIosStyleIcons)
                         }
                     }
                     apps.getOrNull(1)?.let { app ->
                         Box(modifier = Modifier.clickable { onLaunchApp(app) }) {
-                            SquircleAppGraphic(app = app, size = 58.dp)
+                            SquircleAppGraphic(app = app, size = 58.dp, useIosStyleIcons = useIosStyleIcons)
                         }
                     }
                 }
@@ -300,7 +303,7 @@ private fun AppLibraryCategoryCard(
                 ) {
                     apps.getOrNull(2)?.let { app ->
                         Box(modifier = Modifier.clickable { onLaunchApp(app) }) {
-                            SquircleAppGraphic(app = app, size = 58.dp)
+                            SquircleAppGraphic(app = app, size = 58.dp, useIosStyleIcons = useIosStyleIcons)
                         }
                     } ?: Spacer(Modifier.size(58.dp))
 
@@ -319,15 +322,15 @@ private fun AppLibraryCategoryCard(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                remaining.getOrNull(0)?.let { SquircleAppGraphic(it, size = 24.dp) }
-                                remaining.getOrNull(1)?.let { SquircleAppGraphic(it, size = 24.dp) }
+                                remaining.getOrNull(0)?.let { SquircleAppGraphic(it, size = 24.dp, useIosStyleIcons = useIosStyleIcons) }
+                                remaining.getOrNull(1)?.let { SquircleAppGraphic(it, size = 24.dp, useIosStyleIcons = useIosStyleIcons) }
                             }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                remaining.getOrNull(2)?.let { SquircleAppGraphic(it, size = 24.dp) }
-                                remaining.getOrNull(3)?.let { SquircleAppGraphic(it, size = 24.dp) }
+                                remaining.getOrNull(2)?.let { SquircleAppGraphic(it, size = 24.dp, useIosStyleIcons = useIosStyleIcons) }
+                                remaining.getOrNull(3)?.let { SquircleAppGraphic(it, size = 24.dp, useIosStyleIcons = useIosStyleIcons) }
                             }
                         }
                     } else {

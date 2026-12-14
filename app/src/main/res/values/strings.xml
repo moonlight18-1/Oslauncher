@@ -1,0 +1,25 @@
+<resources>
+    <string name="app_name">OS Launcher</string>
+    <string name="search_placeholder">Search</string>
+    <string name="spotlight_placeholder">Search apps, quick math…</string>
+    <string name="app_library_title">App Library</string>
+    <string name="app_library_search_hint">App Library</string>
+    <string name="done_label">Done</string>
+    <string name="add_widget_label">Add Widget</string>
+    <string name="widget_gallery_title">Widgets</string>
+    <string name="control_center_title">Control Center</string>
+    <string name="settings_title">Launcher Settings</string>
+    <string name="set_default_launcher">Set as Default Launcher</string>
+    <string name="wallpaper_section_title">Wallpaper</string>
+    <string name="choose_from_photos">Choose Photo</string>
+    <string name="lock_screen_swipe_hint">Swipe up to unlock</string>
+    <string name="folder_default_name">Folder</string>
+    <string name="cd_search_icon">Search</string>
+    <string name="cd_settings_icon">Launcher Settings</string>
+    <string name="cd_flashlight">Flashlight</string>
+    <string name="cd_wifi">Wi-Fi</string>
+    <string name="cd_bluetooth">Bluetooth</string>
+    <string name="cd_dark_mode">Dark Appearance</string>
+    <string name="cd_lock_screen">Lock Screen Preview</string>
+    <string name="cd_control_center">Control Center</string>
+</resources>
